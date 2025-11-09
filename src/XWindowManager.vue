@@ -1,43 +1,53 @@
+<script setup lang="ts">
+import { findIndex } from "lodash";
+import { defineProps, cloneVNode, h } from "vue";
+
+import type { VNode } from "vue";
+
+const slots = defineSlots();
+
+const props = defineProps({
+  autoSortZIndex: {
+    type: Boolean,
+    default: true,
+  },
+});
+
+const windows: Array<VNode> = [];
+
+const _defaultSlot = slots.default();
+_defaultSlot[0].children.forEach((slot: any) => {
+  windows.push(
+    cloneVNode(slot, {
+      onInteracted: (id: string) => {
+        onWindowInteracted(id);
+      },
+    }),
+  );
+});
+
+const DefaultSlot = h("div", windows);
+
+function onWindowInteracted(id: string) {
+  const index = findIndex(windows, (_window: VNode) => {
+    return _window.props?.id === id;
+  });
+  if (!props.autoSortZIndex || index == windows.length - 1) {
+    return;
+  }
+  const movedComponent = windows.splice(index, 1);
+  windows.push(movedComponent[0] as VNode);
+  windows.forEach((_window: VNode, index) => {
+    _window.component?.exposed?.setZIndex(index);
+  });
+}
+</script>
+
 <template>
   <div ref="windowManager" class="window-manager">
-    <slot></slot>
+    <DefaultSlot />
   </div>
 </template>
-
-<script>
-export default {
-  props: {
-    "auto-sort-z-index": {
-      type: Boolean,
-      default: true,
-    },
-  },
-  data() {
-    return {
-      windows: [],
-    };
-  },
-  mounted() {
-    this.$slots.default.forEach((slot) => {
-      const slotComponent = slot.child;
-      this.windows.push(slotComponent);
-    });
-  },
-  methods: {
-    onWindowInteracted(movedComponent) {
-      const layerIndex = this.windows.indexOf(movedComponent);
-      if (!this.autoSortZIndex || layerIndex == this.windows.length - 1) {
-        return;
-      }
-      this.windows.splice(layerIndex, 1);
-      this.windows.push(movedComponent);
-      this.windows.forEach((_window, index) => {
-        _window.setZIndex(index);
-      });
-    },
-  },
-};
-</script>
 
 <style>
 .window-manager {
